@@ -125,8 +125,9 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-That tag run uploads workflow artifacts and publishes the packaged binaries plus
-their checksum files as GitHub release assets.
+That tag run uploads workflow artifacts and, once every platform has built,
+publishes the packaged binaries plus their checksum files as GitHub release
+assets.
 
 On first launch, open the authorization URL shown in the TUI and approve access. Tokens
 and the last selected context are stored in:
