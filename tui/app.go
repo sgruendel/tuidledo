@@ -462,6 +462,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.state == stateEditTask {
 		switch key {
 		case "esc":
+			m.message = ""
 			m.clearEditForm()
 			m.state = stateDetails
 			return m, nil
@@ -969,6 +970,7 @@ func (m *Model) updateTask(updated toodledo.Task) {
 }
 
 func (m *Model) startEditForm(task toodledo.Task) {
+	m.message = ""
 	m.editTaskID = task.ID
 	m.editContext = task.Context
 	m.editPriority = task.Priority
@@ -1061,15 +1063,27 @@ func (m Model) updateFocusedCreateInput(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.noteInput, cmd = m.noteInput.Update(msg)
 		return m, cmd
 	}
-	m.titleInput, cmd = m.titleInput.Update(msg)
+	cmd = m.updateTitleInput(msg)
 	return m, cmd
+}
+
+// updateTitleInput passes msg to the title input of the create or edit form
+// and clears the empty title error once it no longer applies.
+func (m *Model) updateTitleInput(msg tea.Msg) tea.Cmd {
+	wasBlank := strings.TrimSpace(m.titleInput.Value()) == ""
+	var cmd tea.Cmd
+	m.titleInput, cmd = m.titleInput.Update(msg)
+	if wasBlank && strings.TrimSpace(m.titleInput.Value()) != "" {
+		m.message = ""
+	}
+	return cmd
 }
 
 func (m Model) updateFocusedEditInput(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch m.editField {
 	case editFieldTitle:
-		m.titleInput, cmd = m.titleInput.Update(msg)
+		cmd = m.updateTitleInput(msg)
 	case editFieldNote:
 		m.noteInput, cmd = m.noteInput.Update(msg)
 	}
@@ -1465,7 +1479,9 @@ func (m Model) editView() string {
 	if m.editField == editFieldContext {
 		contextMarker = ">"
 	}
-	return fmt.Sprintf("%s\n\nTitle\n%s\n\nNote\n%s\n\nUrgency\n%s %s\n\nStart\n%s\n\nDue\n%s\n\nContext\n%s %s\n\n%s\n",
+	// The message takes the place of the blank line above the help, so showing
+	// it does not push the title off the top of a small terminal.
+	return fmt.Sprintf("%s\n\nTitle\n%s\n\nNote\n%s\n\nUrgency\n%s %s\n\nStart\n%s\n\nDue\n%s\n\nContext\n%s %s\n%s\n%s\n",
 		titleStyle.Render("Edit Task"),
 		m.titleInput.View(),
 		m.noteInput.View(),
@@ -1475,6 +1491,7 @@ func (m Model) editView() string {
 		m.dateFieldView(editFieldDue, m.duePicker),
 		contextMarker,
 		m.contextNameByID(m.editContext),
+		subtleStyle.Render(m.message),
 		helpStyle.Render("tab next field | shift+tab previous | ctrl+s save | esc cancel | dates: h/j/k/l move, H/L month, enter select, x clear"))
 }
 
@@ -1530,11 +1547,8 @@ func (m Model) taskTitleWidth() int {
 }
 
 func (m Model) createView() string {
-	message := ""
-	if m.message != "" {
-		message = subtleStyle.Render(m.message) + "\n\n"
-	}
-	return fmt.Sprintf("%s\n\nContext: %s\nUrgency: %s\n\nTitle\n%s\n\nNote\n%s\n\nStart\n%s\n\nDue\n%s\n\n%s%s\n",
+	// As in editView, the message takes the place of a blank line.
+	return fmt.Sprintf("%s\n\nContext: %s\nUrgency: %s\n\nTitle\n%s\n\nNote\n%s\n\nStart\n%s\n\nDue\n%s\n%s\n%s\n",
 		titleStyle.Render("New Task"),
 		m.contextName(),
 		m.priorityLabel(m.createPriority()),
@@ -1542,7 +1556,7 @@ func (m Model) createView() string {
 		m.noteInput.View(),
 		m.dateFieldView(editFieldStart, m.startPicker),
 		m.dateFieldView(editFieldDue, m.duePicker),
-		message,
+		subtleStyle.Render(m.message),
 		helpStyle.Render("tab next field | shift+tab previous | arrows/hjkl change date | ctrl+s create | esc cancel"))
 }
 
