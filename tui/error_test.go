@@ -111,25 +111,32 @@ func TestEditFormShowsValidationMessageUntilLeft(t *testing.T) {
 	}
 }
 
-func TestEditFormClearsValidationMessageOnceTitleIsValid(t *testing.T) {
-	m := selectFirstTask(t, testModel())
-	m.startEditForm(*m.currentTask())
-	m.titleInput.SetValue("")
-	rows := lipgloss.Height(m.viewString())
+func TestFormsClearValidationMessageOnceTitleIsValid(t *testing.T) {
+	for name, start := range map[string]func(*Model){
+		"create": func(m *Model) { m.startCreateForm() },
+		"edit":   func(m *Model) { m.startEditForm(*m.currentTask()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := selectFirstTask(t, testModel())
+			start(&m)
+			m.titleInput.SetValue("")
+			rows := lipgloss.Height(m.viewString())
 
-	model, _ := m.Update(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
-	m = model.(Model)
-	// Extra rows would push the title input off the top of a small terminal.
-	if got := lipgloss.Height(m.viewString()); got != rows {
-		t.Fatalf("form height with message = %d, want unchanged %d", got, rows)
-	}
+			model, _ := m.Update(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
+			m = model.(Model)
+			// Extra rows would push the title input off the top of a small terminal.
+			if got := lipgloss.Height(m.viewString()); got != rows {
+				t.Errorf("form height with message = %d, want unchanged %d", got, rows)
+			}
 
-	m = updateKey(t, m, " ")
-	if !strings.Contains(m.viewString(), "task title cannot be empty") {
-		t.Fatalf("message cleared while the title is still blank: %s", m.viewString())
-	}
-	m = updateKey(t, m, "a")
-	if strings.Contains(m.viewString(), "task title cannot be empty") {
-		t.Fatalf("message still shown for a valid title: %s", m.viewString())
+			m = updateKey(t, m, " ")
+			if !strings.Contains(m.viewString(), "task title cannot be empty") {
+				t.Errorf("message cleared while the title is still blank: %s", m.viewString())
+			}
+			m = updateKey(t, m, "a")
+			if strings.Contains(m.viewString(), "task title cannot be empty") {
+				t.Errorf("message still shown for a valid title: %s", m.viewString())
+			}
+		})
 	}
 }
