@@ -132,4 +132,5 @@ func setConfigHome(t *testing.T, home, configHome string) {
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", configHome)
+	t.Setenv("APPDATA", configHome) // Keeps Windows away from the real config.
 }

@@ -13,6 +13,10 @@ import (
 	"time"
 )
 
+// wantTaskFields repeats the fields the application needs rather than using
+// taskFields, so that dropping one there fails the tests.
+const wantTaskFields = "priority,startdate,duedate,repeat,context,note,attachment"
+
 func TestDoReturnsUnauthorizedError(t *testing.T) {
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -130,6 +134,9 @@ func TestAddTaskSendsFormFields(t *testing.T) {
 		if err := r.ParseForm(); err != nil {
 			t.Fatal(err)
 		}
+		if got := r.FormValue("fields"); got != wantTaskFields {
+			t.Errorf("fields = %q, want %q", got, wantTaskFields)
+		}
 		payload := r.FormValue("tasks")
 		var tasks []map[string]any
 		if err := json.Unmarshal([]byte(payload), &tasks); err != nil {
@@ -173,7 +180,7 @@ func TestAddTaskSendsFormFields(t *testing.T) {
 func TestTasksSkipsSummaryAndDecodesFields(t *testing.T) {
 	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
-		if r.URL.Path != "/3/tasks/get.php" || query.Get("access_token") != "token" || query.Get("comp") != "0" || query.Get("fields") != taskFields {
+		if r.URL.Path != "/3/tasks/get.php" || query.Get("access_token") != "token" || query.Get("comp") != "0" || query.Get("fields") != wantTaskFields {
 			t.Errorf("unexpected request: %s", r.URL)
 		}
 		_, _ = io.WriteString(w, `[{"num":2,"total":2},
@@ -205,7 +212,7 @@ func TestContextsDecodesResponse(t *testing.T) {
 
 func TestEditTaskSendsFormFieldsAndReturnsServerTask(t *testing.T) {
 	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/3/tasks/edit.php" || r.FormValue("fields") != taskFields {
+		if r.URL.Path != "/3/tasks/edit.php" || r.FormValue("fields") != wantTaskFields {
 			t.Errorf("unexpected request: %s %v", r.URL.Path, r.Form)
 		}
 		var tasks []map[string]any

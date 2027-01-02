@@ -120,9 +120,16 @@ func TestCompleteAndDeleteRemoveTaskAfterAPICall(t *testing.T) {
 		confirm string
 		path    string
 		message string
+		check   func(t *testing.T, payload string)
 	}{
-		{"complete", "", "d", "/3/tasks/edit.php", "Completed task"},
-		{"delete", "D", "y", "/3/tasks/delete.php", "Deleted task"},
+		{"complete", "", "d", "/3/tasks/edit.php", "Completed task", func(t *testing.T, payload string) {
+			assertSentTask(t, payload, toodledo.Task{ID: 1, Completed: toodledo.NoonUnix(time.Now())})
+		}},
+		{"delete", "D", "y", "/3/tasks/delete.php", "Deleted task", func(t *testing.T, payload string) {
+			if payload != "[1]" {
+				t.Fatalf("sent task IDs = %s, want [1]", payload)
+			}
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := selectFirstTask(t, apiTestModel(t))
@@ -132,8 +139,9 @@ func TestCompleteAndDeleteRemoveTaskAfterAPICall(t *testing.T) {
 					t.Fatalf("confirmation does not name the task: %s", view)
 				}
 			}
-			mockTaskAPI(t, tc.path, `[{"id":1}]`)
+			sent := mockTaskAPI(t, tc.path, `[{"id":1}]`)
 			m = runCommand(t, m, keyPress(tc.confirm))
+			tc.check(t, *sent)
 			if m.message != tc.message || len(m.tasks) != 2 || m.taskByID(1) != nil {
 				t.Fatalf("message = %q, tasks = %+v", m.message, m.tasks)
 			}
@@ -308,7 +316,7 @@ func assertSentTask(t *testing.T, payload string, want toodledo.Task) {
 	}
 	got := tasks[0]
 	if got.ID != want.ID || got.Title != want.Title || got.Note != want.Note || got.Priority != want.Priority ||
-		got.StartDate != want.StartDate || got.DueDate != want.DueDate || got.Context != want.Context {
+		got.StartDate != want.StartDate || got.DueDate != want.DueDate || got.Context != want.Context || got.Completed != want.Completed {
 		t.Fatalf("sent task = %+v, want %+v", got, want)
 	}
 }
