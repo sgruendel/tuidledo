@@ -1071,7 +1071,11 @@ func (m Model) updateFocusedEditInput(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch m.editField {
 	case editFieldTitle:
+		wasBlank := strings.TrimSpace(m.titleInput.Value()) == ""
 		m.titleInput, cmd = m.titleInput.Update(msg)
+		if wasBlank && strings.TrimSpace(m.titleInput.Value()) != "" {
+			m.message = "" // The empty title error no longer applies.
+		}
 	case editFieldNote:
 		m.noteInput, cmd = m.noteInput.Update(msg)
 	}
@@ -1467,11 +1471,9 @@ func (m Model) editView() string {
 	if m.editField == editFieldContext {
 		contextMarker = ">"
 	}
-	message := ""
-	if m.message != "" {
-		message = subtleStyle.Render(m.message) + "\n\n"
-	}
-	return fmt.Sprintf("%s\n\nTitle\n%s\n\nNote\n%s\n\nUrgency\n%s %s\n\nStart\n%s\n\nDue\n%s\n\nContext\n%s %s\n\n%s%s\n",
+	// The message takes the place of the blank line above the help, so showing
+	// it does not push the title off the top of a small terminal.
+	return fmt.Sprintf("%s\n\nTitle\n%s\n\nNote\n%s\n\nUrgency\n%s %s\n\nStart\n%s\n\nDue\n%s\n\nContext\n%s %s\n%s\n%s\n",
 		titleStyle.Render("Edit Task"),
 		m.titleInput.View(),
 		m.noteInput.View(),
@@ -1481,7 +1483,7 @@ func (m Model) editView() string {
 		m.dateFieldView(editFieldDue, m.duePicker),
 		contextMarker,
 		m.contextNameByID(m.editContext),
-		message,
+		subtleStyle.Render(m.message),
 		helpStyle.Render("tab next field | shift+tab previous | ctrl+s save | esc cancel | dates: h/j/k/l move, H/L month, enter select, x clear"))
 }
 

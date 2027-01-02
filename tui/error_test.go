@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 func TestErrorEscapeRestoresFormOrTaskView(t *testing.T) {
@@ -107,5 +108,28 @@ func TestEditFormShowsValidationMessageUntilLeft(t *testing.T) {
 	m = updateKey(t, m, "esc") // Task list
 	if m.state != stateTasks || strings.Contains(m.viewString(), "task title cannot be empty") {
 		t.Fatalf("validation message outlived the edit form: %s", m.viewString())
+	}
+}
+
+func TestEditFormClearsValidationMessageOnceTitleIsValid(t *testing.T) {
+	m := selectFirstTask(t, testModel())
+	m.startEditForm(*m.currentTask())
+	m.titleInput.SetValue("")
+	rows := lipgloss.Height(m.viewString())
+
+	model, _ := m.Update(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
+	m = model.(Model)
+	// Extra rows would push the title input off the top of a small terminal.
+	if got := lipgloss.Height(m.viewString()); got != rows {
+		t.Fatalf("form height with message = %d, want unchanged %d", got, rows)
+	}
+
+	m = updateKey(t, m, " ")
+	if !strings.Contains(m.viewString(), "task title cannot be empty") {
+		t.Fatalf("message cleared while the title is still blank: %s", m.viewString())
+	}
+	m = updateKey(t, m, "a")
+	if strings.Contains(m.viewString(), "task title cannot be empty") {
+		t.Fatalf("message still shown for a valid title: %s", m.viewString())
 	}
 }
