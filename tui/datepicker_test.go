@@ -97,6 +97,31 @@ func TestDatePickerMoveClampsToMonthEnd(t *testing.T) {
 	}
 }
 
+func TestDatePickerMoveIgnoresDaylightSavingGap(t *testing.T) {
+	// Clocks skipped 00:00 to 01:00 on 2023-10-01 in Paraguay, so 00:30 on the
+	// first of that month does not exist.
+	location, err := time.LoadLocation("America/Asuncion")
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker := datePicker{Time: time.Date(2023, 10, 15, 0, 30, 0, 0, location)}
+	picker.Move(0, 1)
+	if got := picker.Time.Format(time.DateOnly); got != "2023-10-16" {
+		t.Fatalf("after +1 day = %s, want 2023-10-16", got)
+	}
+}
+
+func TestUnsetDatePickerStartsAtNoonUTCToday(t *testing.T) {
+	today := time.Now().Format(time.DateOnly)
+	picker := newDatePicker(0, time.Sunday)
+	if got, want := picker.Time.Format(time.DateTime+" MST"), today+" 12:00:00 UTC"; got != want {
+		t.Fatalf("unset picker time = %s, want %s", got, want)
+	}
+	if picker.Selected {
+		t.Fatal("unset picker is selected")
+	}
+}
+
 func TestFormsUseConfiguredWeekStart(t *testing.T) {
 	m := testModel()
 	m.config.UI.WeekStart = config.Weekday(time.Monday)
