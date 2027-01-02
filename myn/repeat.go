@@ -155,8 +155,11 @@ func ordinal(value string) string {
 	if err != nil {
 		return value
 	}
-	if n < 0 {
+	if n == -1 {
 		return "last"
+	}
+	if n < 0 {
+		return ordinal(strconv.Itoa(-n)) + " to last"
 	}
 	suffix := "th"
 	if n%100 < 11 || n%100 > 13 {
