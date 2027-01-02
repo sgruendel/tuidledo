@@ -99,7 +99,10 @@ func TestDatePickerMoveClampsToMonthEnd(t *testing.T) {
 
 func TestDatePickerMoveIgnoresDaylightSavingGap(t *testing.T) {
 	// Clocks skipped 00:00 to 01:00 on 2023-10-01 in Paraguay, so 00:30 on the
-	// first of that month does not exist.
+	// first of that month does not exist. Starting mid-month is deliberate: Move
+	// must not compute its result by way of the first, which would normalize to
+	// September 30 and end a day short. Moves that land on the gap itself are
+	// avoided by newDatePicker, which keeps the time at noon UTC.
 	location, err := time.LoadLocation("America/Asuncion")
 	if err != nil {
 		t.Fatal(err)
