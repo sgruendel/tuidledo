@@ -33,8 +33,13 @@ func (p *datePicker) SelectDate()   { p.Selected = true }
 func (p *datePicker) UnselectDate() { p.Selected = false }
 
 // Move shifts the highlighted date by the given number of months and days.
+// A day the target month lacks becomes that month's last day, where AddDate
+// alone would overflow into the following month.
 func (p *datePicker) Move(months, days int) {
-	p.Time = p.Time.AddDate(0, months, days)
+	day := p.Time.Day()
+	target := p.Time.AddDate(0, months, 1-day) // First of the target month.
+	lastDay := target.AddDate(0, 1, -1).Day()
+	p.Time = target.AddDate(0, 0, min(day, lastDay)-1+days)
 }
 
 // View renders the month containing Time, with weeks starting on weekStart.

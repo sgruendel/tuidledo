@@ -67,6 +67,36 @@ func TestDatePickerMove(t *testing.T) {
 	}
 }
 
+func TestDatePickerMoveClampsToMonthEnd(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		from         string
+		months, days int
+		want         string
+	}{
+		{"back to shorter month", "2026-03-31", -1, 0, "2026-02-28"},
+		{"forward to shorter month", "2026-01-31", 1, 0, "2026-02-28"},
+		{"leap year", "2028-01-31", 1, 0, "2028-02-29"},
+		{"back to 30-day month", "2026-07-31", -1, 0, "2026-06-30"},
+		{"across year end", "2026-12-31", 2, 0, "2027-02-28"},
+		{"back across year start", "2026-01-31", -2, 0, "2025-11-30"},
+		{"day exists in target month", "2026-01-28", 1, 0, "2026-02-28"},
+		{"days still cross months", "2026-01-31", 0, 1, "2026-02-01"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			from, err := time.Parse(time.DateOnly, tc.from)
+			if err != nil {
+				t.Fatal(err)
+			}
+			picker := datePicker{Time: from}
+			picker.Move(tc.months, tc.days)
+			if got := picker.Time.Format(time.DateOnly); got != tc.want {
+				t.Fatalf("Move(%d, %d) from %s = %s, want %s", tc.months, tc.days, tc.from, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestFormsUseConfiguredWeekStart(t *testing.T) {
 	m := testModel()
 	m.config.UI.WeekStart = config.Weekday(time.Monday)
