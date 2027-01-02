@@ -13,7 +13,8 @@ import (
 // datePicker is a month calendar for choosing a single date. Key handling
 // lives in the model, which moves the date and toggles selection directly.
 type datePicker struct {
-	// Time is the highlighted date; its month is the one shown.
+	// Time is the highlighted date; its month is the one shown. It is kept at
+	// noon UTC, so daylight-saving changes cannot affect date arithmetic.
 	Time time.Time
 	// Selected reports whether Time is the chosen date or the field is unset.
 	Selected bool
@@ -33,8 +34,13 @@ func (p *datePicker) SelectDate()   { p.Selected = true }
 func (p *datePicker) UnselectDate() { p.Selected = false }
 
 // Move shifts the highlighted date by the given number of months and days.
+// A day the target month lacks becomes that month's last day, where AddDate
+// alone would overflow into the following month.
 func (p *datePicker) Move(months, days int) {
-	p.Time = p.Time.AddDate(0, months, days)
+	year, month, day := p.Time.Date()
+	// Day 0 of the following month is the last day of the target month.
+	lastDay := time.Date(year, month+time.Month(months)+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	p.Time = p.Time.AddDate(0, months, min(day, lastDay)-day+days)
 }
 
 // View renders the month containing Time, with weeks starting on weekStart.
@@ -84,11 +90,11 @@ func datePickerCell(text string) string {
 }
 
 func newDatePicker(unix int64, weekStart time.Weekday) datePicker {
-	date := time.Now()
-	if unix != 0 {
-		date = time.Unix(unix, 0).UTC()
+	selected := unix != 0
+	if !selected {
+		unix = toodledo.NoonUnix(time.Now())
 	}
-	picker := datePicker{Time: date, Selected: unix != 0, weekStart: weekStart}
+	picker := datePicker{Time: time.Unix(unix, 0).UTC(), Selected: selected, weekStart: weekStart}
 	picker.Focus()
 	return picker
 }
