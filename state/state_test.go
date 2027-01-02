@@ -3,6 +3,7 @@ package state
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -108,6 +109,100 @@ func TestLoadReturnsErrorForInvalidLegacyConfig(t *testing.T) {
 
 	if _, err := Load(); err == nil {
 		t.Fatal("Load() error = nil, want invalid legacy JSON error")
+	}
+}
+
+func TestPathForRequiresBaseDirectory(t *testing.T) {
+	for goos, want := range map[string]string{
+		"linux":   "home directory is not set",
+		"darwin":  "home directory is not set",
+		"windows": "LOCALAPPDATA is not set",
+	} {
+		t.Run(goos, func(t *testing.T) {
+			path, err := pathFor(goos, "", "", "")
+			if err == nil || err.Error() != want {
+				t.Fatalf("pathFor() = %q, %v, want error %q", path, err, want)
+			}
+		})
+	}
+}
+
+func TestSaveRoundTripsPrivateFile(t *testing.T) {
+	setStateHome(t, t.TempDir())
+	want := State{
+		AccessToken:   "access",
+		RefreshToken:  "refresh",
+		TokenExpiry:   time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC),
+		LastContextID: 42,
+	}
+	if err := Save(want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("Load() = %#v, want %#v", got, want)
+	}
+
+	if runtime.GOOS == "windows" {
+		return // Windows does not report Unix permission bits.
+	}
+	path, err := Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("state file mode = %o, want 600 since it holds tokens", got)
+	}
+}
+
+func TestLoadReturnsEmptyStateOnFirstRun(t *testing.T) {
+	setStateHome(t, t.TempDir())
+	got, err := Load()
+	if err != nil || got != (State{}) {
+		t.Fatalf("Load() = %#v, %v, want empty state", got, err)
+	}
+}
+
+func TestLoadReturnsErrorForInvalidState(t *testing.T) {
+	setStateHome(t, t.TempDir())
+	if err := Save(State{}); err != nil {
+		t.Fatal(err)
+	}
+	path, err := Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("not-json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() error = nil, want invalid JSON error")
+	}
+}
+
+func TestSaveReportsUnusableDirectory(t *testing.T) {
+	blocked := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocked, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	setStateHome(t, blocked)
+	if err := Save(State{}); err == nil {
+		t.Fatal("Save() error = nil, want directory creation error")
+	}
+}
+
+// setStateHome points every platform's state and legacy config lookup at dir.
+func setStateHome(t *testing.T, dir string) {
+	t.Helper()
+	for _, name := range []string{"HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "APPDATA"} {
+		t.Setenv(name, dir)
 	}
 }
 

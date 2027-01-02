@@ -87,6 +87,25 @@ func TestLoadReadsTOMLAndAppliesDefaultsForMissingValues(t *testing.T) {
 	}
 }
 
+func TestLoadReplacesBlankValuesWithDefaults(t *testing.T) {
+	writeConfig(t, `[myn]
+critical_now_max_tasks = -1
+opportunity_now_max_tasks = 0
+top_label = ""
+high_label = ""
+med_label = ""
+low_label = ""
+`)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg != Default() {
+		t.Fatalf("Load() = %+v, want defaults %+v", cfg, Default())
+	}
+}
+
 func writeConfig(t *testing.T, content string) {
 	t.Helper()
 	root := t.TempDir()
@@ -113,4 +132,5 @@ func setConfigHome(t *testing.T, home, configHome string) {
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", configHome)
+	t.Setenv("APPDATA", configHome) // Keeps Windows away from the real config.
 }

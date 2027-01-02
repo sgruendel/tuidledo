@@ -632,6 +632,124 @@ func TestLinkURLs(t *testing.T) {
 	}
 }
 
+func TestSearchTreatsShortcutKeysAsText(t *testing.T) {
+	m := updateKey(t, testModel(), "/")
+	for _, key := range []string{"q", "d", "ü"} {
+		m = updateKey(t, m, key)
+	}
+	if m.state != stateSearch || m.query != "qdü" {
+		t.Fatalf("state = %v, query = %q, want search for qdü", m.state, m.query)
+	}
+	model, _ := m.Update(backspace)
+	m = model.(Model)
+	if m.query != "qd" {
+		t.Fatalf("query after backspace = %q, want qd", m.query)
+	}
+	if view := m.viewString(); !strings.Contains(view, "/qd") || !strings.Contains(view, "No visible MYN tasks.") {
+		t.Fatalf("search view lacks query or empty message: %s", view)
+	}
+}
+
+func TestSearchEnterKeepsFilterUntilEscape(t *testing.T) {
+	m := updateKey(t, testModel(), "/")
+	m = updateRunes(t, m, "third")
+	m = updateKey(t, m, "enter")
+	if m.state != stateTasks || len(m.visible) != 1 {
+		t.Fatalf("after enter state = %v, visible = %d, want filtered list", m.state, len(m.visible))
+	}
+	m = updateKey(t, m, "esc")
+	if m.query != "" || len(m.visible) != 3 {
+		t.Fatalf("after esc query = %q, visible = %d, want all tasks", m.query, len(m.visible))
+	}
+}
+
+func TestHelpReturnsToPreviousView(t *testing.T) {
+	m := updateKey(t, selectFirstTask(t, testModel()), "enter")
+	m = updateKey(t, m, "?")
+	if !strings.Contains(m.viewString(), "collapse/expand active urgency zone") {
+		t.Fatalf("? did not show help: %s", m.viewString())
+	}
+	m = updateKey(t, m, "esc")
+	if m.state != stateDetails {
+		t.Fatalf("state after help = %v, want details", m.state)
+	}
+	m = updateKey(t, m, "q")
+	if m.state != stateTasks {
+		t.Fatalf("state after q in details = %v, want tasks", m.state)
+	}
+}
+
+func TestDetailViewShowsTaskFields(t *testing.T) {
+	m := testModel()
+	m.tasks[0].Repeat = "FREQ=WEEKLY"
+	m.tasks[0].DueDate = toodledo.NoonUnix(time.Now().AddDate(0, 0, 1))
+	m.tasks[0].Attachment = []toodledo.Attachment{{Kind: "note", Name: "Plan"}, {Kind: "file"}}
+	m.refreshVisible()
+	m = updateKey(t, selectFirstTask(t, m), "enter")
+
+	view := stripANSI(m.viewString())
+	for _, want := range []string{
+		"first high", "Note:\n-\n", "Urgency: High", "Start: -", "Due: tomorrow",
+		"Repeat: weekly", "Context: Work", "note: Plan\nfile: -",
+	} {
+		if !strings.Contains(view, want) {
+			t.Errorf("details lack %q: %s", want, view)
+		}
+	}
+}
+
+func TestContextNameByID(t *testing.T) {
+	m := testModel()
+	for id, want := range map[int64]string{0: "None", 20: "Private", 99: "Unknown"} {
+		if got := m.contextNameByID(id); got != want {
+			t.Errorf("contextNameByID(%d) = %q, want %q", id, got, want)
+		}
+	}
+}
+
+func TestEditViewMarksFocusedField(t *testing.T) {
+	m := updateKey(t, selectFirstTask(t, testModel()), "enter")
+	m = updateKey(t, m, "e")
+	marked := map[editField]string{
+		editFieldPriority: "Urgency\n> High",
+		editFieldStart:    "Start\n> (unset)",
+		editFieldDue:      "Due\n> (unset)",
+		editFieldContext:  "Context\n> Work",
+	}
+	for focused := range marked {
+		m.focusEditField(focused)
+		view := stripANSI(m.viewString())
+		for field, text := range marked {
+			if got, want := strings.Contains(view, text), field == focused; got != want {
+				t.Errorf("focus %v: view marks %q = %v, want %v", focused, text, got, want)
+			}
+		}
+	}
+}
+
+func TestDatePickerKeysMoveDate(t *testing.T) {
+	start := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+	for key, want := range map[string]time.Time{
+		"h": start.AddDate(0, 0, -1),
+		"l": start.AddDate(0, 0, 1),
+		"j": start.AddDate(0, 0, 7),
+		"k": start.AddDate(0, 0, -7),
+		"H": time.Date(2026, 5, 15, 0, 0, 0, 0, time.UTC),
+		"L": time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC),
+	} {
+		t.Run(key, func(t *testing.T) {
+			m := testModel()
+			m.startCreateForm()
+			m.duePicker = newDatePicker(toodledo.NoonUnix(start), time.Sunday)
+			m.focusCreateField(editFieldDue)
+			m = updateKey(t, m, key)
+			if got := datePickerUnix(m.duePicker); got != toodledo.NoonUnix(want) {
+				t.Fatalf("due date = %v, want %v", time.Unix(got, 0).UTC(), want)
+			}
+		})
+	}
+}
+
 func testModel() Model {
 	m := Model{
 		state: stateTasks,
