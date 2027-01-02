@@ -462,6 +462,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.state == stateEditTask {
 		switch key {
 		case "esc":
+			m.message = ""
 			m.clearEditForm()
 			m.state = stateDetails
 			return m, nil
@@ -969,6 +970,7 @@ func (m *Model) updateTask(updated toodledo.Task) {
 }
 
 func (m *Model) startEditForm(task toodledo.Task) {
+	m.message = ""
 	m.editTaskID = task.ID
 	m.editContext = task.Context
 	m.editPriority = task.Priority
@@ -1465,7 +1467,11 @@ func (m Model) editView() string {
 	if m.editField == editFieldContext {
 		contextMarker = ">"
 	}
-	return fmt.Sprintf("%s\n\nTitle\n%s\n\nNote\n%s\n\nUrgency\n%s %s\n\nStart\n%s\n\nDue\n%s\n\nContext\n%s %s\n\n%s\n",
+	message := ""
+	if m.message != "" {
+		message = subtleStyle.Render(m.message) + "\n\n"
+	}
+	return fmt.Sprintf("%s\n\nTitle\n%s\n\nNote\n%s\n\nUrgency\n%s %s\n\nStart\n%s\n\nDue\n%s\n\nContext\n%s %s\n\n%s%s\n",
 		titleStyle.Render("Edit Task"),
 		m.titleInput.View(),
 		m.noteInput.View(),
@@ -1475,6 +1481,7 @@ func (m Model) editView() string {
 		m.dateFieldView(editFieldDue, m.duePicker),
 		contextMarker,
 		m.contextNameByID(m.editContext),
+		message,
 		helpStyle.Render("tab next field | shift+tab previous | ctrl+s save | esc cancel | dates: h/j/k/l move, H/L month, enter select, x clear"))
 }
 

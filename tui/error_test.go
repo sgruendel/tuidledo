@@ -86,3 +86,26 @@ func TestEmptyEditTitleStaysEditable(t *testing.T) {
 		t.Fatal("invalid title did not leave the edit form available for correction")
 	}
 }
+
+func TestEditFormShowsValidationMessageUntilLeft(t *testing.T) {
+	m := selectFirstTask(t, testModel())
+	m.message = "Synced 3 tasks"
+	m = updateKey(t, m, "enter")
+	m = updateKey(t, m, "e")
+	if strings.Contains(m.viewString(), "Synced 3 tasks") {
+		t.Fatalf("edit form shows a message from the task list: %s", m.viewString())
+	}
+
+	m.titleInput.SetValue("")
+	model, _ := m.Update(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
+	m = model.(Model)
+	if !strings.Contains(m.viewString(), "task title cannot be empty") {
+		t.Fatalf("edit form does not show why saving failed: %s", m.viewString())
+	}
+
+	m = updateKey(t, m, "esc") // Details
+	m = updateKey(t, m, "esc") // Task list
+	if m.state != stateTasks || strings.Contains(m.viewString(), "task title cannot be empty") {
+		t.Fatalf("validation message outlived the edit form: %s", m.viewString())
+	}
+}
